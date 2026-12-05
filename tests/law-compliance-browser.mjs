@@ -17,7 +17,7 @@ assert.ok(await page.locator('#cgHolidays').count(),'Panel državnih praznika');
 await page.locator('[data-cg-holidays="'+y+'"]').click();
 const hol=await page.evaluate(y=>window.BALKAN_V6.state().holidays.filter(h=>h.type==='state'&&h.date.startsWith(String(y))).map(h=>h.label+':'+h.date+'>'+h.endDate),y);
 assert.deepEqual(hol.sort(),['Dan državnosti:'+y+'-07-13>'+y+'-07-14','Dan nezavisnosti:'+y+'-05-21>'+y+'-05-22','Njegošev dan:'+y+'-11-13>'+y+'-11-14','Nova godina:'+y+'-01-01>'+y+'-01-02','Praznik rada:'+y+'-05-01>'+y+'-05-02'].sort());
-assert.equal(await page.locator('[data-cg-holidays="'+y+'"]').count(),0,'Dugme nestaje kad su praznici uneseni');
+await page.locator('[data-cg-holidays="'+y+'"]').waitFor({state:'detached',timeout:5000}); // dugme nestaje kad se čuvanje završi
 const leave=await page.evaluate(y=>{
  // sedmica oko Dana državnosti: od ponedjeljka prije 13.7. do petka poslije
  const d=new Date(Date.UTC(y,6,13));const mon=new Date(d);mon.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));const fri=new Date(mon);fri.setUTCDate(mon.getUTCDate()+4);
@@ -67,7 +67,9 @@ assert.equal(pro.full.days,24,'Puna godina, šestodnevna sedmica: 24');
 await page.locator('[data-route="godisnji"]').first().click();
 await page.locator('select[data-leave-field=employee]').selectOption('lw');
 await page.locator('.intro [data-leave-new]').click();await page.waitForSelector('#wzCal');
-const pick=async(d)=>{for(let i=0;i<24&&!(await page.locator('[data-wz-day="'+d+'"]').count());i++)await page.locator('[data-wz-month="1"]').click();await page.locator('[data-wz-day="'+d+'"]').click()};
+const pick=async(d)=>{const shown=async()=>page.locator('[data-wz-day="'+d+'"]').count();
+ for(let i=0;i<24&&!(await shown());i++){const first=await page.locator('[data-wz-day]').first().getAttribute('data-wz-day');await page.locator('[data-wz-month="'+(d<first?'-1':'1')+'"]').click()}
+ await page.locator('[data-wz-day="'+d+'"]').click()};
 // 3 radna dana u novembru (poslije praznika): pon–sri
 const short=await page.evaluate(y=>{let d=new Date(Date.UTC(y,10,16));while(d.getUTCDay()!==1)d.setUTCDate(d.getUTCDate()+1);const a=d.toISOString().slice(0,10);d.setUTCDate(d.getUTCDate()+2);return [a,d.toISOString().slice(0,10)]},y);
 await pick(short[0]);await pick(short[1]);

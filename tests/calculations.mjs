@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch();
-const page=await browser.newPage({viewport:{width:1350,height:900}});
+const page=await browser.newPage({viewport:{width:1350,height:900},timezoneId:'UTC'}) // vremena u testu su pisana u UTC-u;
 page.on('dialog',async d=>d.accept());
 await page.route('**/admin-firebase.js*',r=>r.fulfill({status:200,contentType:'application/javascript',body:"(async()=>{await window.BALKAN_V6.boot();document.getElementById('v6Login').style.display='none';window.__AUDIT_BOOTED=true})().catch(e=>{window.__AUDIT_ERROR=String(e)})"}));
 await page.goto('http://127.0.0.1:8765/admin.html',{waitUntil:'domcontentloaded'});

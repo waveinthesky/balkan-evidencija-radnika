@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 const browser=await chromium.launch({headless:true});
 try{
- const page=await browser.newPage({viewport:{width:1365,height:900}});
+ const page=await browser.newPage({viewport:{width:1365,height:900},timezoneId:'UTC'}) // vremena u testu su pisana u UTC-u;
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('dialog',d=>d.accept());

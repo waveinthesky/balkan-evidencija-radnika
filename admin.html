@@ -253,7 +253,7 @@ if(!unlocked)throw Error('Prijavi se kao administrator.');
 if(f.getAttribute('id')==='workerForm'){d.shiftStart=read24Hour(d.shiftStart,'Početak smjene zaposlenog',true);let nm=d.name.trim(),barcode=d.barcode.trim(),hired=d.hiredAt;if(!nm||!barcode)throw Error('Nedostaju ime ili barkod.');if(S.employees.some(e=>e.barcode.toLowerCase()===barcode.toLowerCase()&&e.id!==d.id))throw Error('Barkod već pripada drugom radniku.');if(d.terminatedAt&&hired&&d.terminatedAt<hired)throw Error('Datum završetka ne može biti prije početka rada.');
  if(d.leaveQuota!==''&&(!Number.isInteger(Number(d.leaveQuota))||Number(d.leaveQuota)<0||Number(d.leaveQuota)>90))throw Error('Neispravan broj dana godišnjeg odmora.');
  if(d.leaveCarry!==''&&(!Number.isInteger(Number(d.leaveCarry))||Math.abs(Number(d.leaveCarry))>90))throw Error('Neispravan saldo godišnjeg odmora.');if(d.leaveCarryDeadline&&(!/^\d{4}-\d\d-\d\d$/.test(d.leaveCarryDeadline)||d.leaveCarryDeadline<String(new Date().getFullYear())+'-01-01'||d.leaveCarryDeadline>String(new Date().getFullYear()+2)+'-12-31'))throw Error('Neispravan datum važenja prenosa.');
- let e=S.employees.find(x=>x.id===d.id);if(e){let oldLoc=e.defaultLocationId;if(oldLoc!==d.defaultLocationId){e.assignments||=[{from:e.hiredAt||'1900-01-01',locationId:oldLoc}];e.assignments=e.assignments.filter(x=>x.from!==today());e.assignments.push({from:today(),locationId:d.defaultLocationId})}Object.assign(e,{name:nm,barcode,defaultLocationId:d.defaultLocationId,hiredAt:hired,terminatedAt:d.terminatedAt||'',active:!!f.elements.active.checked,defaultShift:d.defaultShift||'',attendanceFrom:d.attendanceFrom||today(),shiftStart:d.shiftStart||'',paidHours:Number(d.paidHours)||0,isTest:!!f.elements.isTest.checked,hidden:!!f.elements.hidden.checked,needsSetup:false,barcodeAssigned:true});
+ let e=S.employees.find(x=>x.id===d.id);if(e){let oldLoc=e.defaultLocationId;if(oldLoc!==d.defaultLocationId){e.assignments||=[{from:e.hiredAt||'1900-01-01',locationId:oldLoc}];e.assignments=e.assignments.filter(x=>x.from!==today());e.assignments.push({from:today(),locationId:d.defaultLocationId})}Object.assign(e,{name:nm,barcode,defaultLocationId:d.defaultLocationId,hiredAt:hired,terminatedAt:d.terminatedAt||'',active:!!f.elements.active.checked,defaultShift:d.defaultShift||'',attendanceFrom:(d.attendanceFrom&&d.attendanceFrom!==f.elements.attendanceFrom?.defaultValue)?d.attendanceFrom:e.attendanceFrom,shiftStart:d.shiftStart||'',paidHours:Number(d.paidHours)||0,isTest:!!f.elements.isTest.checked,hidden:!!f.elements.hidden.checked,needsSetup:false,barcodeAssigned:true});
  e.leaveQuotaByYear||={};e.leaveCarryByYear||={};
  if(d.leaveQuota!=='')e.leaveQuotaByYear[new Date().getFullYear()]=Number(d.leaveQuota);else delete e.leaveQuotaByYear[new Date().getFullYear()];
  if(d.leaveCarry!=='')e.leaveCarryByYear[new Date().getFullYear()]=Number(d.leaveCarry);else delete e.leaveCarryByYear[new Date().getFullYear()];e.leaveCarryDeadlineByYear||={};if(d.leaveCarryDeadline)e.leaveCarryDeadlineByYear[new Date().getFullYear()]=d.leaveCarryDeadline;else delete e.leaveCarryDeadlineByYear[new Date().getFullYear()]}else{S.employees.push({id:uid(),name:nm,barcode,defaultLocationId:d.defaultLocationId,assignments:[{from:hired,locationId:d.defaultLocationId}],hiredAt:hired,terminatedAt:d.terminatedAt||'',active:!!f.elements.active.checked,defaultShift:d.defaultShift||'',attendanceFrom:d.attendanceFrom||today(),shiftStart:d.shiftStart||'',paidHours:Number(d.paidHours)||0,isTest:!!f.elements.isTest.checked,hidden:!!f.elements.hidden.checked,leaveQuotaByYear:d.leaveQuota===''?{}:{[new Date().getFullYear()]:Number(d.leaveQuota)},leaveCarryByYear:d.leaveCarry===''?{}:{[new Date().getFullYear()]:Number(d.leaveCarry)},leaveCarryDeadlineByYear:d.leaveCarryDeadline?{[new Date().getFullYear()]:d.leaveCarryDeadline}:{},barcodeAssigned:true,createdAt:new Date().toISOString()})}audit(e?'Izmijenjen radnik':'Dodat radnik',nm);await save();closeModal();render();return}
@@ -2730,6 +2730,8 @@ SYNC_NAMES.push('scanTrash');
 .bk-row.off{opacity:.5;background:#f7f8fa}
 .bk-no{color:#14366b;font-variant-numeric:tabular-nums}
 .bk-date{grid-column:3/5;font-size:12px;color:#5d6b80}
+.bk-issued{display:grid;gap:8px;margin-top:12px;border:1px solid #bfe3cd;background:#f4faf6;border-radius:12px;padding:12px 14px;font-size:14px}
+.bk-issued small{color:#5d6b80}.bk-issued .btn{justify-self:start}
 .bk-row{grid-template-columns:22px 70px 1fr auto auto!important}
 .bk-eye{grid-column:5;justify-self:end;padding:4px 10px!important}
 .bk-eye.on{background:#14366b!important;color:#fff!important}
@@ -2765,7 +2767,9 @@ SYNC_NAMES.push('scanTrash');
  const genitiv=v=>{const t=String(v||'').trim();return GENITIV[t]||t};
  // Mjesto u rješenju ide u genitivu ("iz Bara"), i u Word izvozu i u štampi.
  const _origVars=originalVars;
- originalVars=function(d,jmb=''){const v=_origVars(d,jmb);if(d.residence)v.MJESTO_RADNIKA=genitiv(d.residence);return v};
+ originalVars=function(d,jmb=''){const v=_origVars(d,jmb);if(d.residence)v.MJESTO_RADNIKA=genitiv(d.residence);
+  const cur=S.employees.find(x=>x.id===d.empId);if(cur?.name)v.RADNIK=cur.name; // promjena prezimena važi i za ponovnu štampu
+  return v};
 
  const fld=(v)=>'<span class="rj-f">'+esc(v)+'</span>';
  function rjHtml(d,jmb=''){
@@ -2819,7 +2823,8 @@ SYNC_NAMES.push('scanTrash');
   if(!unlocked){alert('Prijavi se kao administrator.');return}
   let jmb=jmbCache&&jmbCache.empId===d.empId?jmbCache.jmb:null;
   if(jmb===null){jmb=prompt('JMB (opcionalno, samo za štampu; neće biti sačuvan u programu):','');if(jmb===null)return}
-  printDecision(d,jmb);
+  const cur=S.employees.find(x=>x.id===d.empId);
+  printDecision(cur?.name&&cur.name!==d.employeeName?{...d,employeeName:cur.name}:d,jmb);
  };
 
  // ---------------- OBRAZAC NOVO RJEŠENJE ----------------
@@ -3220,6 +3225,7 @@ SYNC_NAMES.push('scanTrash');
   printMany(created,jmb);
  }
  function printMany(list,jmb,opts={}){
+  list=list.map(d=>{const cur=S.employees.find(x=>x.id===d.empId);return cur?.name&&cur.name!==d.employeeName?{...d,employeeName:cur.name}:d});
   if(!list.length)return;
   const w=window.open('','_blank','width=900,height=1000');
   if(!w){alert('Dozvoli otvaranje prozora za štampu u pregledniku.');return}
@@ -3233,6 +3239,9 @@ SYNC_NAMES.push('scanTrash');
   w.document.close();w.focus();
  }
  window.balkanPrintDecisions=printMany;
+ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-reprint-all]');if(!b)return;ev.preventDefault();ev.stopImmediatePropagation();
+  const list=S.leaveDecisions.filter(d=>d.empId===b.dataset.reprintAll&&Number(d.year)===Number(leaveYear)&&d.status==='issued').sort((a,c)=>a.from.localeCompare(c.from));
+  if(list.length)printMany(list,jmbCache&&jmbCache.empId===b.dataset.reprintAll?jmbCache.jmb:'')},true);
  // Storno rješenja iz evidencije vraća ručne oznake (N / GO) koje je rješenje zamijenilo.
  function restoreCancelled(){
   let changed=false;
@@ -3287,7 +3296,8 @@ SYNC_NAMES.push('scanTrash');
    (!p.grant?'<div class="lv-sum bad">Radnik nema utvrđen godišnji fond za '+p.y+'. Prvo klikni „Odredi godišnji fond“.</div>':'')+
    (!bk.N&&!bk.GO?'<div class="lv-sum">Čekiraj <b>A</b>, <b>B</b> ili oba.</div>':
     p.periods.length?'<div class="bk-head"><b>'+p.periods.length+' '+(p.periods.length===1?'rješenje':'rješenja')+'</b> – skini kvačicu kod onih koja ne želiš.<span><button type="button" class="btn small" data-bulk-all="1">Sve</button><button type="button" class="btn small" data-bulk-none="1">Ništa</button><button type="button" class="btn small" data-bulk-draft="1"'+(p.chosen.length?'':' disabled')+'>👁 Pregledaj sva izabrana</button></span></div><div class="bk-list">'+rows+'</div>'+bulkPreview(p):
-    '<div class="lv-sum">Nema dana za izabrano. Radnik nema '+(bk.N?'dana bez prijave':'')+(bk.N&&bk.GO?' ni ':'')+(bk.GO?'GO dana bez rješenja':'')+' u '+p.y+'.</div>')+
+    '<div class="lv-sum">Nema novih dana za izabrano: radnik nema '+(bk.N?'dana bez prijave':'')+(bk.N&&bk.GO?' ni ':'')+(bk.GO?'GO dana bez rješenja':'')+' u '+p.y+'.'+(issuedList(p).length?' Za dane koji već imaju rješenje koristi ponovnu štampu ispod.':'')+'</div>')+
+   issuedBlock(p)+
    (p.over?'<div class="lv-sum bad">Izabrano je '+p.newN+' dana bez prijave (A), a preostalo je samo '+p.bal.remaining+' dana godišnjeg. Skini kvačicu kod nekih rješenja.</div>':'')+
    (p.chosen.some(x=>x.backdated)&&bk.dateMode!=='today'?'<div class="lv-sum" style="background:#fff7e6;color:#5c4300;margin-top:8px"><b>Napomena:</b> za dane koji su već prošli, „30 dana prije“ je datum raniji od današnjeg. Zakonito je i „Današnji datum“ uz saglasnost zaposlenog (čl. 83 st. 3).</div>':'');
   const go=document.getElementById('bkGo');
@@ -3296,6 +3306,14 @@ SYNC_NAMES.push('scanTrash');
   const cnt=document.getElementById('bkCounts');
   if(cnt)cnt.innerHTML='<label class="lv-chk"><input type="checkbox" data-bulk-kind="N"'+(bk.N?' checked':'')+'><span><b>A) Nije radio/la (N)</b> – '+p.nDays.length+' '+(p.nDays.length===1?'dan':'dana')+' bez prijave u '+p.y+'.</span></label>'+
    '<label class="lv-chk"><input type="checkbox" data-bulk-kind="GO"'+(bk.GO?' checked':'')+'><span><b>B) Godišnji odmor iskorišćeno</b> – '+p.goDays.length+' '+(p.goDays.length===1?'dan označen':'dana označenih')+' kao GO bez rješenja</span></label>';
+ }
+ function issuedList(p){return S.leaveDecisions.filter(d=>d.empId===p.e.id&&Number(d.year)===p.y&&d.status==='issued').sort((a,b)=>a.from.localeCompare(b.from))}
+ function issuedBlock(p){
+  const list=issuedList(p);if(!list.length)return '';
+  const days=list.reduce((s,d)=>s+(d.days||[]).length,0);
+  return '<div class="bk-issued"><div><b>Već izdata rješenja za '+p.y+'.: '+list.length+'</b> ('+days+' '+(days===1?'dan':'dana')+') – '+list.map(d=>esc(d.number)+' '+esc(dl(d.from))+(d.to!==d.from?'–'+esc(dl(d.to)):'')).join(', ')+'</div>'+
+   '<small>Dani koji već imaju rješenje ne pojavljuju se pod A ni B. Ponovna štampa ne mijenja evidenciju i koristi trenutno ime radnika.</small>'+
+   '<button type="button" class="btn primary" data-bulk-reprint="1">🖨 Odštampaj ponovo sva izdata rješenja ('+list.length+')</button></div>';
  }
  function bulkDraft(p,x){
   const f=document.getElementById('bulkLeaveForm');
@@ -3364,10 +3382,11 @@ SYNC_NAMES.push('scanTrash');
  };
  document.getElementById('modal').addEventListener('change',bulkState,true);
  document.addEventListener('click',ev=>{
-  const o=ev.target.closest('[data-bulk-open],[data-bulk-go],[data-bulk-all],[data-bulk-none],[data-bulk-prev],[data-bulk-draft]');if(!o)return;
+  const o=ev.target.closest('[data-bulk-open],[data-bulk-go],[data-bulk-all],[data-bulk-none],[data-bulk-prev],[data-bulk-draft],[data-bulk-reprint]');if(!o)return;
   ev.preventDefault();ev.stopImmediatePropagation();
   if(o.dataset.bulkOpen!==undefined)return openBulk(o.dataset.bulkOpen||(document.querySelector('#leaveDecisionForm [name=empId]')?.value)||leaveEmployeeId);
   if(o.dataset.bulkGo)return issueBulk();
+  if(o.dataset.bulkReprint){const p=bulkPlan();const list=p?issuedList(p):[];if(list.length)printMany(list,document.getElementById('bulkLeaveForm')?.elements.jmb.value||'');return}
   if(o.dataset.bulkAll){bk.off.clear();paintBulk();return}
   if(o.dataset.bulkNone){for(const p of bulkPlan()?.periods||[])bk.off.add(p.key);paintBulk();return}
   if(o.dataset.bulkPrev){bk.preview=bk.preview===o.dataset.bulkPrev?null:o.dataset.bulkPrev;paintBulk();
@@ -3480,7 +3499,7 @@ SYNC_NAMES.push('scanTrash');
     '<div class="panel"><h2 style="margin-top:0">Godina '+y+'. – kada je radio, a kada bio na odmoru</h2><div class="lv-year">'+yearCalendar(e,y)+'</div>'+
      '<div class="lv-legend"><span><i style="background:#bfe6d1"></i>Radio</span><span><i style="background:#2a62b8"></i>Godišnji odmor</span><span><i style="background:#f5c3cb"></i>Nije radio</span><span><i style="background:#a68ad9"></i>Bolovanje</span><span><i style="background:#7ccbb1"></i>Praznik</span><span><i style="background:#f1f3f7"></i>Nema evidencije / budući dan</span></div></div>'+
     '</section>'+
-    '<section class="panel"><div class="panel-head"><h2>Rješenja – '+esc(e.name)+' · '+y+'.</h2></div><div class="lv-decs">'+(list||'<div class="lv-empty">Još nema rješenja za ovu godinu. <button class="btn small primary" data-leave-new="'+esc(e.id)+'">+ Novo rješenje</button></div>')+'</div>'+trashList(e,y)+'</section>';
+    '<section class="panel"><div class="panel-head"><h2>Rješenja – '+esc(e.name)+' · '+y+'.</h2>'+(decs.filter(d=>d.status==='issued').length>1?'<button class="btn small primary" type="button" data-reprint-all="'+esc(e.id)+'">🖨 Odštampaj sva izdata ('+decs.filter(d=>d.status==='issued').length+')</button>':'')+'</div><div class="lv-decs">'+(list||'<div class="lv-empty">Još nema rješenja za ovu godinu. <button class="btn small primary" data-leave-new="'+esc(e.id)+'">+ Novo rješenje</button></div>')+'</div>'+trashList(e,y)+'</section>';
   }
   return pageTitle('Godišnji odmori','Pravo, korišćenje i rješenja o godišnjem odmoru',
     '<button class="btn" data-leave-template="1">✎ Šablon rješenja</button><button class="btn bk-bulk" type="button" data-bulk-open="'+esc(e?.id||'')+'">🖨 Rješenja za sve dane</button><button class="btn primary lv-new" data-leave-new="'+esc(e?.id||'')+'">+ Novo rješenje</button>')+
@@ -3572,6 +3591,93 @@ SYNC_NAMES.push('scanTrash');
   const html=_lp(),y=Number(leaveYear),miss=missingStateHolidays(y);
   if(!miss.length)return html;
   return html.replace('<div class="lv-wrap">','<div class="note" style="margin-bottom:12px"><b>Pažnja:</b> za '+y+'. nisu uneseni državni praznici ('+miss.map(h=>esc(h.label)).join(', ')+'). Dok ih ne dodaš, ti dani se mogu pogrešno računati kao godišnji odmor ili izostanak. Dodaj ih u <b>Praznici i odsustva</b> jednim klikom.</div><div class="lv-wrap">');
+ };
+})();
+
+// ===================== O PROGRAMU (3.11.2026.) =====================
+(function(){
+ const CSS=`
+.ab-wrap{max-width:860px;margin:6px auto 30px;display:grid;gap:18px}
+.ab-card{background:#fff;border:1px solid #e3e8ef;border-radius:20px;padding:30px 34px;box-shadow:0 6px 24px #14263d0f}
+.ab-hero{text-align:center;background:linear-gradient(180deg,#0f3d2e 0%,#14523d 100%);color:#fdf8ec;border:0;position:relative;overflow:hidden;padding:42px 30px 36px}
+.ab-hero::before,.ab-hero::after{content:'';position:absolute;width:260px;height:260px;border:1px solid #d9b96a40;transform:rotate(45deg);top:-130px}
+.ab-hero::before{left:-130px}.ab-hero::after{right:-130px}
+.ab-ar{font-family:"Amiri","Scheherazade New","Traditional Arabic","Arabic Typesetting","Noto Naskh Arabic",serif;direction:rtl;line-height:1.7}
+.ab-card.ab-hero p.ab-bism{font-size:52px;color:#f1d68e;margin:0;line-height:1.5}
+.ab-card.ab-hero p.ab-bism-tr{font-size:21px;letter-spacing:.04em;margin:6px 0 0;color:#fdf8ec;font-weight:600}
+.ab-orn{display:flex;align-items:center;justify-content:center;gap:12px;color:#d9b96a;margin:18px 0 0;font-size:18px}
+.ab-orn i{display:block;height:1px;width:90px;background:linear-gradient(90deg,transparent,#d9b96a,transparent)}
+.ab-card h2{margin:0 0 12px;font-size:21px;color:#0f3d2e;display:flex;align-items:center;gap:10px}
+.ab-card h2 span{color:#c39b3a}
+.ab-card p{font-size:16px;line-height:1.75;color:#2c3a4f;margin:0 0 10px}
+.ab-quote{border-left:4px solid #c39b3a;background:#fbf7ec;border-radius:0 12px 12px 0;padding:14px 18px;margin:12px 0 0;font-size:16px;color:#3b3220;line-height:1.7}
+.ab-quote small{display:block;color:#7a6a45;margin-top:4px}
+.ab-card p.ab-ar-line{font-size:32px;color:#0f3d2e;text-align:center;margin:4px 0 10px;line-height:1.6}
+.ab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:6px}
+.ab-f{border:1px solid #e8edf3;border-radius:14px;padding:14px 16px;background:#fafcfb}
+.ab-f b{display:block;color:#0f3d2e;font-size:15px;margin-bottom:4px}
+.ab-f span{font-size:14px;color:#4d5d73;line-height:1.55}
+.ab-f em{font-style:normal;font-size:22px;display:block;margin-bottom:4px}
+.ab-dua{text-align:center;background:linear-gradient(180deg,#fbf7ec,#fff);border-color:#ead9a8}
+.ab-card.ab-dua p{font-size:17px;color:#3b3220}
+.ab-card.ab-dua p.ab-ar-line{font-size:32px;color:#0f3d2e}
+.ab-amin{font-weight:800;color:#0f3d2e;letter-spacing:.08em;margin-top:6px!important}
+.ab-foot{text-align:center;font-size:13px;color:#738198}
+.tab-about{color:#0f3d2e!important}
+@media (max-width:700px){.ab-card{padding:22px 18px}.ab-card.ab-hero p.ab-bism{font-size:34px}.ab-card p.ab-ar-line{font-size:24px}}
+@media print{.ab-hero{background:#fff!important;color:#000!important}.ab-card.ab-hero p{color:#000!important}}`;
+ if(!document.getElementById('abCss')){const st=document.createElement('style');st.id='abCss';st.textContent=CSS;document.head.appendChild(st);
+}
+ // Arapski font se učitava tek kad se otvori "O programu" (bez interneta se koristi font sistema).
+ const loadFont=()=>{if(document.getElementById('abFont')||!navigator.onLine)return;const f=document.createElement('link');f.id='abFont';f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap';document.head.appendChild(f)};
+ function aboutPage(){
+  return '<div class="ab-wrap">'+
+  '<section class="ab-card ab-hero">'+
+   '<p class="ab-ar ab-bism">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>'+
+   '<p class="ab-bism-tr">U ime Allaha, Milostivog, Samilosnog</p>'+
+   '<div class="ab-orn"><i></i>✦<i></i></div>'+
+  '</section>'+
+  '<section class="ab-card">'+
+   '<h2><span>✦</span>Zahvala</h2>'+
+   '<p class="ab-ar ab-ar-line">الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ</p>'+
+   '<p>Hvala Allahu, Gospodaru svjetova, na svakoj blagodati: na zdravlju, na poslu, na ljudima s kojima radimo i na nafaki koju nam daje. On nam je dao snagu, znanje i priliku da ovaj posao vodimo pošteno i s pažnjom prema svakom čovjeku.</p>'+
+   '<p>Sve dobro što je u ovom programu od Allaha je, a svaka slabost i greška su naše. Neka nam On oprosti ono što smo propustili i neka nas uputi na bolje.</p>'+
+  '</section>'+
+  '<section class="ab-card">'+
+   '<h2><span>✦</span>Čemu služi ovaj program</h2>'+
+   '<p><b>BALKAN – Evidencija zaposlenih</b> nastao je iz želje da se prema svakom radniku odnosimo pravedno. Radno vrijeme, trud i odmor naših radnika su <b>amanet</b>, a amanet se čuva tačno, uredno i pošteno.</p>'+
+   '<p>Program bilježi dolaske i odlaske, računa sate i kašnjenja, vodi godišnje odmore i rješenja prema Zakonu o radu Crne Gore, i čuva sve podatke na sigurnom, da niko ne bude zakinut i da svako dobije ono što mu pripada.</p>'+
+   '<div class="ab-grid">'+
+    '<div class="ab-f"><em>🪪</em><b>Dolazak i odlazak</b><span>Radnik samo prinese karticu. Kasa sama prepoznaje dolazak i odlazak i radi i bez interneta.</span></div>'+
+    '<div class="ab-f"><em>🕰️</em><b>Radno vrijeme i smjene</b><span>Prva i druga smjena, sezonsko radno vrijeme, kašnjenja i stvarno odrađeni sati.</span></div>'+
+    '<div class="ab-f"><em>🗓️</em><b>Kalendar</b><span>Pregled cijelog mjeseca za svakog radnika, s izmjenom statusa jednim klikom.</span></div>'+
+    '<div class="ab-f"><em>🌿</em><b>Godišnji odmori</b><span>Pravo, prenos, iskorišćeni i preostali dani, i rješenja spremna za štampu.</span></div>'+
+    '<div class="ab-f"><em>🕌</em><b>Praznici i bolovanja</b><span>Državni i vjerski praznici i bolovanja računaju se pravilno i ne troše godišnji odmor.</span></div>'+
+    '<div class="ab-f"><em>🛡️</em><b>Sigurnost podataka</b><span>Zajednička baza za sve markete, rezervne kopije i istorija svake izmjene.</span></div>'+
+   '</div>'+
+   '<div class="ab-quote">„Dajte radniku njegovu plaću prije nego što mu se znoj osuši.“<small>Hadis, bilježi Ibn Madže</small></div>'+
+  '</section>'+
+  '<section class="ab-card ab-dua">'+
+   '<h2 style="justify-content:center"><span>✦</span>Dova<span>✦</span></h2>'+
+   '<p class="ab-ar ab-ar-line">رَبَّنَا تَقَبَّلْ مِنَّا إِنَّكَ أَنتَ السَّمِيعُ الْعَلِيمُ</p>'+
+   '<p><i>Gospodaru naš, primi od nas, Ti si Onaj koji sve čuje i sve zna.</i></p>'+
+   '<p>Molimo Uzvišenog Allaha da nam pomogne u svakom poslu i nijetu, da nam olakša ono što je teško, da nam poveća halal nafaku i spusti bereket u naše poslovanje, u naše radnike i u njihove porodice. Neka ovaj trud bude na Njegovo zadovoljstvo i neka nam bude od koristi na oba svijeta.</p>'+
+   '<p class="ab-amin">AMIN</p>'+
+  '</section>'+
+  '<p class="ab-foot">BALKAN – Evidencija zaposlenih · Balkan D.O.O. · '+new Date().getFullYear()+'.</p>'+
+  '</div>';
+ }
+ window.balkanAboutPage=aboutPage;
+ const _nav=nav;
+ nav=function(){const h=_nav(),i=h.lastIndexOf('</div>');return h.slice(0,i)+'<button class="tab tab-about '+(route==='oprogramu'?'on':'')+'" data-route="oprogramu">☾ O programu</button>'+h.slice(i)};
+ const _render=render;
+ render=function(){
+  if(route==='oprogramu'){
+   if(!S)return;
+   if(!unlocked){route='kiosk';return _render()}
+   loadFont();$('app').innerHTML=shell('<div class="container">'+nav()+aboutPage()+'</div>');return;
+  }
+  return _render();
  };
 })();
 

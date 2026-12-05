@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch();
-const page=await browser.newPage({viewport:{width:1440,height:950}});
+const page=await browser.newPage({viewport:{width:1440,height:950},timezoneId:'UTC'}) // vremena u testu su pisana u UTC-u;
 const errors=[];
 page.on('dialog',async d=>d.accept());
 page.on('pageerror',e=>errors.push(e.message));
@@ -9,24 +9,30 @@ await page.route('**/admin-firebase.js*',route=>route.fulfill({status:200,conten
 await page.goto('http://127.0.0.1:8765/admin.html',{waitUntil:'domcontentloaded'});
 await page.waitForFunction(()=>window.__AUDIT_BOOTED||window.__AUDIT_ERROR);
 assert.equal(await page.evaluate(()=>window.__AUDIT_ERROR||''),'','Admin boot');
-await page.evaluate(()=>{
+// Datumi u odnosu na današnji dan (test ne smije zastarjeti): radni dan ove sedmice, do danas.
+const iso=d=>d.toISOString().slice(0,10);
+const now=new Date();const D=new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()));if(D.getUTCDay()===0)D.setUTCDate(D.getUTCDate()-1);
+const shiftDay=iso(D),from=iso(new Date(D.getTime()-86400000)),used=iso(new Date(D.getTime()-7*86400000));
+const pl=new Date(D.getTime()+14*86400000);if(pl.getUTCDay()===0)pl.setUTCDate(pl.getUTCDate()+1);const planned=iso(pl);
+const DATES={shiftDay,from,used,planned};
+await page.evaluate((DT)=>{
  const s=window.BALKAN_V6.state(),loc=s.locations.find(l=>l.id==='m1');
  loc.schedules.push({id:'shift-test',from:'2026-01-01',open:'07:00',close:'21:00',grace:0,days:[1,2,3,4,5,6],paidHours:8,
  firstStart:'08:00',firstEnd:'14:00',secondStart:'14:00',secondEnd:'21:00'});
  s.employees.push({id:'shift-emp',name:'Smjenski Test',active:true,barcode:'SHIFT_TEST',defaultLocationId:'m1',
  assignments:[{from:'2026-01-01',locationId:'m1'}],hiredAt:'2026-01-01',terminatedAt:'',
- attendanceFrom:'2026-10-12',defaultShift:'second',leaveQuotaByYear:{'2026':24},leaveCarryByYear:{'2026':-5}});
+ attendanceFrom:DT.from,defaultShift:'second',leaveQuotaByYear:{'2026':24},leaveCarryByYear:{'2026':-5}});
  s.employees.push({id:'hidden-emp',name:'Skriveni Probni',active:true,hidden:true,isTest:true,barcode:'HIDDEN_TEST',defaultLocationId:'m1',
- assignments:[{from:'2026-01-01',locationId:'m1'}],hiredAt:'2026-01-01',attendanceFrom:'2026-10-12'});
+ assignments:[{from:'2026-01-01',locationId:'m1'}],hiredAt:'2026-01-01',attendanceFrom:DT.from});
  s.employees.push({id:'linked-emp',name:'Povezani Radnik',active:true,barcode:'LINKED_TEST',defaultLocationId:'m1',
- assignments:[{from:'2026-01-01',locationId:'m1'}],hiredAt:'2026-01-01',attendanceFrom:'2026-10-12'});
- s.events.push({id:'shift-in',empId:'shift-emp',locId:'m1',kind:'in',at:'2026-10-13T14:15:00.000Z',source:'barcode'});
- s.events.push({id:'shift-out',empId:'shift-emp',locId:'m1',kind:'out',at:'2026-10-13T20:15:00.000Z',source:'barcode'});
- s.events.push({id:'linked-in',empId:'linked-emp',locId:'m1',kind:'in',at:'2026-10-13T08:00:00.000Z',source:'barcode'});
- s.overrides.push({id:'leave-used',empId:'shift-emp',locId:'m1',date:'2026-10-06',status:'GO'});
- s.overrides.push({id:'leave-planned',empId:'shift-emp',locId:'m1',date:'2026-10-20',status:'GO'});
+ assignments:[{from:'2026-01-01',locationId:'m1'}],hiredAt:'2026-01-01',attendanceFrom:DT.from});
+ s.events.push({id:'shift-in',empId:'shift-emp',locId:'m1',kind:'in',at:DT.shiftDay+'T14:15:00.000Z',source:'barcode'});
+ s.events.push({id:'shift-out',empId:'shift-emp',locId:'m1',kind:'out',at:DT.shiftDay+'T20:15:00.000Z',source:'barcode'});
+ s.events.push({id:'linked-in',empId:'linked-emp',locId:'m1',kind:'in',at:DT.shiftDay+'T08:00:00.000Z',source:'barcode'});
+ s.overrides.push({id:'leave-used',empId:'shift-emp',locId:'m1',date:DT.used,status:'GO'});
+ s.overrides.push({id:'leave-planned',empId:'shift-emp',locId:'m1',date:DT.planned,status:'GO'});
  window.BALKAN_V6.render();
-});
+},DATES);
 assert.ok(await page.getByText('Kašnjenja u mjesecu').count(),'Dashboard has monthly late metric');
 const workerRow=page.locator('section.panel').filter({has:page.getByRole('heading',{name:/Danas · sedmica/})}).locator('table tr').filter({hasText:'Smjenski Test'}).first();
 const rowText=await workerRow.innerText();
@@ -34,7 +40,7 @@ assert.ok(rowText.includes('Druga smjena'),'Shift B correctly assigned');
 assert.ok(rowText.includes('15 min'),'15 minutes delay calculated for Shift B: '+rowText);
 const balance=await page.evaluate(()=>{
  const employee=window.BALKAN_V6.state().employees.find(e=>e.id==='shift-emp');
- return yearLeaveSummary(employee,2026);
+ return yearLeaveSummary(employee,Number(today().slice(0,4)));
 });
 assert.equal(balance.quota,24,'Annual entitlement is 24 days for this 6-day worker');
 assert.equal(balance.carry,-5,'Carried balance is preserved');
